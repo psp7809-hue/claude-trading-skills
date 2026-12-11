@@ -126,6 +126,48 @@ Markdown prints evaluated / total beside the composite and names the reasons; a
 missing member may change the conclusion. Consumers that read the block treat
 `partial` and `not_evaluable` as incomplete input.
 
+## Seventh producer: CANSLIM screening
+
+The universe is the unique requested symbols: the `--universe` list or the
+default S&P 500 list, cut to `--max-candidates`, before `--top`. A symbol is
+evaluated when its configured required components have usable evidence. Merely
+reaching the ranking is insufficient: historical scoring and ranking behavior
+is preserved, so displayed rows can retain fallback scores. Each row's
+`evaluation_unavailable` maps unavailable C/A/N/S/L/I/M components to reasons.
+
+A failed fetch immediately records `rate_limited` (HTTP 429 or daily-limit
+stop), `plan_gated` (HTTP 402), `provider_error` (other HTTP/transport failures),
+`missing_data` (no rows) or `invalid_data` (unusable payload). Calculator errors
+for missing/insufficient evidence use `missing_data`, without reusing a stale
+client error. Measured annual nonpositive EPS remains an evaluated rejection.
+Missing market history affects M for every symbol; L requires a usable relative
+benchmark path, named in `l_component.rs_scoring_path` (`weighted_relative` or
+`legacy_relative`). A benchmark shorter than every period window still gives a
+365-day benchmark return, but L is then scored on the absolute fallback and stays
+unavailable. Explicit `--disable-rs` excludes L from the required set.
+Successful supported Finviz ownership recovery counts as available I evidence;
+unavailable ownership does not. A symbol with several unavailable components
+contributes one reason, the first in C/A/N/S/L/I/M order. A missing profile or
+quote uses that failed fetch's reason instead. RS price-gap exclusions and
+analysis exceptions remain `invalid_data`.
+
+N needs measured current volume and a positive finite reference average. When a
+valid quote average is absent, it shares S's 90-bar history and averages 50 bars
+after excluding the newest bar. An unusable reference makes N unavailable, not a
+measured non-breakout. A failed history fetch retains its acquisition reason
+only when N depends on that history; bad current quote volume is missing data.
+A needs usable revenue in all four years and a positive starting revenue for
+its buyback check. Missing revenue leaves an EPS-only fallback score without a
+buyback penalty and makes A unavailable. Measured annual nonpositive EPS still
+terminates as an evaluated rejection. Ending-zero revenue is a measured -100%
+revenue CAGR; a zero starting denominator is unavailable, never a fabricated 0%.
+
+Two runs still exit 1 without a report: a failed ^GSPC quote (or unusable market
+price), and no ranked stock while some stock had RS price gaps (#796).
+Otherwise both reports are written. Markdown prints evaluated / total beside
+**Stocks Analyzed** and says incomplete results are undetermined, explicitly
+warning that ranked rows may retain fallback scores.
+
 ## Consumers and replay
 
 Exposure Coach excludes declared `partial`, `not_evaluable` or malformed coverage

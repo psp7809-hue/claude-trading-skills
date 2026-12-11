@@ -126,6 +126,8 @@ FMP / FINVIZ / Alpaca の有料サブスクをまだ持っていない場合は�
 2. 個人アカウントでは**Settings > Capabilities**を開き、**Code execution and file creation**を有効にします。Team/Enterpriseでは組織オーナーによる有効化が必要な場合があります。
 3. **Customize > Skills**でZIPをアップロードし、一覧への表示を確認して、必要に応じて有効化します（Anthropicの[最新のSkillsヘルプ](https://support.claude.com/en/articles/12512180-use-skills-in-claude)も参照）。
 
+> 注意: GitHubの**Code > Download ZIP**で得られるリポジトリ全体のZIPは、スキルやプラグインのパッケージではなく、アップロードには使えません。スキルごとの`.skill`ファイルをアップロードするか、[エージェント向けスキルマーケットプレイスの導入](#エージェント向けスキルマーケットプレイスの導入)の手順でテーマ別プラグインを導入してください。
+
 ### Claude Code（デスクトップ/CLI）で使う場合
 1. このリポジトリをクローン、もしくはダウンロードします。
 2. 使いたいスキルのフォルダ（例: `backtest-expert`）を、個人利用なら`~/.claude/skills/`、プロジェクト内だけなら`.claude/skills/`へコピーします（[Claude Codeセットアップガイド](https://code.claude.com/docs/en/getting-started)も参照）。
@@ -242,6 +244,7 @@ portfolio パックには、仮説エクスポート時に必要な `edge-candid
 | スキル | サマリ | 依存 | 運用ロール | ステータス |
 |---|---|---|---|---|
 | **Dividend Growth Pullback Screener** (`dividend-growth-pullback-screener`) | Use this skill to find high-quality dividend growth stocks (12%+ annual dividend growth, 1.5%+ yield) that are experiencing temporary pullbacks, identified by RSI oversold conditions (RSI ≤40). | `fmp` **required**, `finviz` _recommended_ | workflow_step | production |
+| **Dividend Growth Ranker** (`dividend-growth-ranker`) | Ranks regular dividend growth over four completed calendar years with the fixed G1 rules, auditable exclusions, and up to ten 10% target weights plus a BIL remainder. Offline research screen. | `snapshot_json` **required**, `local_calculation` —, `fmp_mcp` optional | standalone | beta |
 | **Kanchi Dividend Review Monitor** (`kanchi-dividend-review-monitor`) | Monitor dividend portfolios with Kanchi-style forced-review triggers (T1-T5) and convert anomalies into OK/WARN/REVIEW states without auto-selling. | `fmp` _recommended_ | workflow_step | production |
 | **Kanchi Dividend SOP** (`kanchi-dividend-sop`) | Convert Kanchi-style dividend investing into a repeatable US-stock operating procedure. | `fmp` _recommended_ | workflow_step | production |
 | **Kanchi Dividend US Tax Accounting** (`kanchi-dividend-us-tax-accounting`) | Provide US dividend tax and account-location workflow for Kanchi-style income portfolios. | `local_calculation` — | workflow_step | production |
@@ -434,7 +437,7 @@ Core + Satellite の主導線は上記の「おすすめの始め方」にまと
 
 **Web検索（任意のバックエンド）:**
 - `websearch` を必要とするスキル（`market-news-analyst` や `market-environment-analysis` など）は、デフォルトで組み込みの WebSearch / WebFetch ツールを使います。そのまま使い続けても動作は変わりません
-- 代わりに、任意のWeb検索用MCPサーバーやCLIをClaudeの環境に追加することもできます。一例が [Firecrawl](https://www.firecrawl.dev/)（[インストール手順](https://docs.firecrawl.dev/mcp-server)）で、金融系のデータソースは [Firecrawl Alexandria](https://alexandria.firecrawl.dev/categories/finance) に掲載されています。別の例として [SpecStream](https://specstream.ai/)（[インストール手順](https://specstream.ai/docs/mcp/claude)）もあります
+- 代わりに、任意のWeb検索用MCPサーバーやCLIをClaudeの環境に追加することもできます。一例が [Firecrawl](https://www.firecrawl.dev/)（[インストール手順](https://docs.firecrawl.dev/mcp-server)）で、金融系のデータソースは [Firecrawl Alexandria](https://alexandria.firecrawl.dev/categories/finance) に掲載されています。別の例として [SpecStream](https://specstream.ai/)（[インストール手順](https://specstream.ai/docs/mcp/claude)）もあります。[SearchApi](https://www.searchapi.io/)（[インストール手順](https://www.searchapi.io/integrations/mcp)）もその一つです
 - スキルが自動でバックエンドを切り替えることはないため、追加したツールを使うようClaudeに指示してください
 
 ## 参考リンク

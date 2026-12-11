@@ -366,10 +366,11 @@ class TestGrowthCalculator:
         stmts = _annual([2.0, 2.0, 3.0, 1.0], [0, 0, 0, 0])
         result = calculate_annual_growth(stmts)
         assert result["stability"] == "erratic"
-        assert result["revenue_cagr_3yr"] == 0
+        assert result["revenue_cagr_3yr"] is None
         assert result["eps_cagr_3yr"] == pytest.approx(26.0, abs=0.1)
-        # base 50, revenue 0 < 13 -> int(40.0), no stability bonus
-        assert result["score"] == 40
+        # Undefined zero-denominator revenue CAGR cannot justify a penalty.
+        assert result["score"] == 50
+        assert result["error"] == "Revenue validation unavailable"
 
     def test_alternate_eps_key_epsdiluted(self):
         stmts = [
@@ -451,12 +452,12 @@ class TestNewHighsCalculator:
         assert "with volume breakout" in result["interpretation"]
         assert result["error"] is None
 
-    def test_no_volume_info_no_breakout(self):
+    def test_no_volume_info_is_unavailable(self):
         result = calculate_newness({"price": 90.0, "yearHigh": 100.0})
-        assert result["breakout_detected"] is False
+        assert result["breakout_detected"] is None
         assert result["volume_ratio"] is None
-        assert result["score"] == 60  # within 15% of high
-        assert result["interpretation"].startswith("Acceptable")
+        assert result["score"] == 0
+        assert result["error"] == "Current volume unavailable"
 
     def test_volume_below_threshold_is_not_breakout(self):
         quote = {"price": 100.0, "yearHigh": 100.0, "volume": 1_400_000, "avgVolume": 1_000_000}
@@ -1088,9 +1089,18 @@ class TestInstitutionalCalculator:
         assert "Superinvestors: A, B +2 more" in text
 
 
-def test_zero_eps_in_annual_growth_is_reported_as_missing():
-    """Pin: a literal 0 EPS is falsy, so it is reported as missing rather than non-positive."""
+def test_zero_eps_in_annual_growth_is_a_measured_rejection():
+    """A measured zero keeps the rejection score without becoming missing evidence."""
     stmts = _annual([8, 4, 0, 1])
     result = calculate_annual_growth(stmts)
     assert result["score"] == 0
-    assert result["error"] == "Missing EPS data for year 2022-12-31"
+    assert result["error"] == "Negative or zero EPS in year 2022-12-31 - cannot calculate CAGR"
+
+
+@pytest.mark.parametrize("primary", [None, "", False, []])
+def test_annual_empty_primary_eps_keeps_diluted_fallback(primary):
+    stmts = _annual([8, 4, 2, 1])
+    expected = calculate_annual_growth(stmts)
+    stmts[0]["eps"] = primary
+    stmts[0]["epsdiluted"] = 8
+    assert calculate_annual_growth(stmts) == expected
