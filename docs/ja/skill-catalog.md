@@ -10,7 +10,7 @@ permalink: /ja/skill-catalog/
 # スキル一覧
 {: .no_toc }
 
-全78個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
+全86個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
 {: .fs-6 .fw-300 }
 
 > 検索は英語スキル名（"CANSLIM", "VCP", "FinViz"等）での検索を推奨します。日本語の部分一致検索は制限があります。
@@ -48,10 +48,12 @@ permalink: /ja/skill-catalog/
 |---|---|---|
 | `backtest-expert` | `workflow_step` | — |
 | `breadth-chart-analyst` | `standalone` | Directly analyzes user-supplied breadth charts without a workflow handoff. |
+| `breakout-breadth-analyzer` | `standalone` | Computes a market-wide breakout success-rate reading on demand from supplied events, daily bars, or a fetched universe. |
 | `breakout-trade-planner` | `workflow_step` | — |
 | `canslim-screener` | `workflow_step` | — |
 | `contrarian-setup-gate` | `workflow_step` | — |
 | `cot-contrarian-detector` | `workflow_step` | — |
+| `cross-sectional-edge-miner` | `research_only` | — |
 | `crypto-regime-analyzer` | `standalone` | Provides an independent crypto regime assessment on demand. |
 | `data-quality-checker` | `standalone` | Runs directly against a document before publication or review. |
 | `dividend-growth-pullback-screener` | `workflow_step` | — |
@@ -69,8 +71,10 @@ permalink: /ja/skill-catalog/
 | `edge-signal-aggregator` | `standalone` | Directly consolidates selected local research outputs into a ranked dashboard. |
 | `edge-strategy-designer` | `internal_component` | — |
 | `edge-strategy-reviewer` | `internal_component` | — |
+| `event-edge-miner` | `research_only` | — |
 | `exit-manager` | `standalone` | Evaluates user-supplied long positions without broker execution or workflow handoffs. |
 | `exposure-coach` | `workflow_step` | — |
+| `failed-rally-screener` | `research_only` | — |
 | `finviz-screener` | `standalone` | Builds a screener URL directly from a user's standalone screening request. |
 | `ftd-detector` | `standalone` | Runs an independent follow-through-day assessment when requested. |
 | `futures-position-sizer` | `workflow_step` | — |
@@ -95,6 +99,8 @@ permalink: /ja/skill-catalog/
 | `portfolio-manager` | `workflow_step` | — |
 | `position-sizer` | `workflow_step` | — |
 | `pre-trade-discipline-gate` | `workflow_step` | — |
+| `quant-method-selector` | `research_only` | — |
+| `relative-strength-ranker` | `standalone` | Ranks an explicitly dated complete universe on demand before optional setup screening. |
 | `residual-edge-analyzer` | `research_only` | — |
 | `scenario-analyzer` | `workflow_step` | — |
 | `sector-analyst` | `workflow_step` | — |
@@ -109,12 +115,14 @@ permalink: /ja/skill-catalog/
 | `stockbee-momentum-burst-screener` | `workflow_step` | — |
 | `stockbee-setup-fluency-trainer` | `workflow_step` | — |
 | `strategy-pivot-designer` | `research_only` | — |
+| `strategy-research-journal` | `research_only` | — |
 | `technical-analyst` | `workflow_step` | — |
 | `theme-detector` | `workflow_step` | — |
 | `trade-hypothesis-ideator` | `workflow_step` | — |
 | `trade-performance-coach` | `workflow_step` | — |
 | `trader-memory-core` | `workflow_step` | — |
 | `trading-skills-navigator` | `standalone` | Acts as the direct user on-ramp that recommends, but does not join, workflows. |
+| `trading-strategy-auditor` | `research_only` | — |
 | `uptrend-analyzer` | `workflow_step` | — |
 | `us-market-bubble-detector` | `standalone` | Produces an independent market bubble-risk assessment on demand. |
 | `us-stock-analysis` | `standalone` | Produces a self-contained research report for a requested US equity. |
@@ -134,8 +142,10 @@ permalink: /ja/skill-catalog/
 |--------|------|---------|
 | **CANSLIM Screener** | William O'NeilのCANSLIM手法で成長株を7コンポーネントスコアリング。四半期決算、年次成長、新高値、需給、リーダーシップ、機関投資家、市場方向を分析 | <span class="badge badge-api">FMP必須</span> |
 | **VCP Screener** | Mark MinerviniのVolatility Contraction Pattern を、S&P 500 か米国の上場株全体から検出。広い候補の層（ゆるめた VCP、カップ・ウィズ・ハンドル、急騰後の短いベース）、先に見る Focus List、今日の上抜けの表を出し、Finviz のチャートの URL も付く | <span class="badge badge-api">FMP必須</span> |
+| **[Relative Strength Ranker]({{ '/ja/skills/relative-strength-ranker/' | relative_url }})** | 明示した米国株リスト全体を、営業日を揃えた調整済み価格と複数期間リターンで順位付け。実際の0〜100パーセンタイル、表示フィルター後も保持する元の順位、取得範囲の監査を提供。保存済みスナップショットで計算でき、FMP取得は任意。Beta | <span class="badge badge-optional">FMP任意</span> |
 | **Stockbee Momentum Burst Screener** | Stockbee型の短期モメンタムバースト候補をスクリーニング。4%ブレイクアウト、ドルブレイクアウト、レンジ拡大トリガーをセットアップ品質・リスク幅で0-100点（A/B/Watch）評価。候補生成専用で technical-analyst / position-sizer に接続 | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">ローカルJSON任意</span> |
 | **[Stockbee Exhaustion Hammer Screener]({{ '/ja/skills/stockbee-exhaustion-hammer-screener/' | relative_url }})** | Stockbee型の売り枯れハンマー候補をスクリーニング。流動性、直前モメンタム、押し目の深さ、undercut/reclaim、長い下ヒゲ、終値位置、ストップまでのリスクを評価する候補生成専用スキル | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">ローカルJSON任意</span> |
+| **[Failed Rally Screener]({{ '/ja/skills/failed-rally-screener/' | relative_url }})** | 週足で過熱上昇した米国株・ETFを調整後から追跡し、戻りの失敗と、確定足での20日線・20週線割れを記録する。リサーチ用の監視リストで、建玉計算や発注はしない。実験的 | <span class="badge badge-optional">FMP任意</span> |
 | **Finviz Screener** | 自然言語（日本語/英語）でFinVizスクリーニング条件を構築。500以上のフィルターコードに対応し、Chromeで結果を表示。**テーマクロス検索**（30以上のテーマ × 268サブテーマ）で「AI × 物流」「データセンター × 電力」等のナラティブベース検索が可能 | <span class="badge badge-optional">FINVIZ任意</span> |
 | **Value Dividend Screener** | 高配当バリュー株をスクリーニング。P/E、P/B、配当利回り、3年成長トレンドで多段階フィルタリング | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">FINVIZ推奨</span> |
 | **[US Undervalued Growth Screener]({{ '/ja/skills/us-undervalued-growth-screener/' | relative_url }})** | Claude Code向け米国中小型GARPスクリーナー。FMP直接取得パイプラインとローカルキャッシュ、FY1予想正規化、流動性検証、フォワード同一基準バリュエーション、SBC調整FCF、公開前監査、自己完結型エビデンスバンドル | <span class="badge badge-optional">FMP推奨</span> |
@@ -157,6 +167,7 @@ permalink: /ja/skill-catalog/
 | **[Market News Analyst]({{ '/ja/skills/market-news-analyst/' | relative_url }})** | WebSearch/WebFetchで過去10日間のニュースを収集。定量的インパクトスコアリングでランキング | <span class="badge badge-free">API不要</span> |
 | **Market Environment Analysis** | グローバルマクロブリーフィング。株式指数、為替、コモディティ、金利、センチメントを網羅 | <span class="badge badge-free">API不要</span> |
 | **[Market Breadth Analyzer]({{ '/ja/skills/market-breadth-analyzer/' | relative_url }})** | TraderMontyの公開CSVデータで6コンポーネントスコアリング（0-100）の市場幅評価 | <span class="badge badge-free">API不要</span> |
+| **[Breakout Breadth Analyzer]({{ '/ja/skills/breakout-breadth-analyzer/' | relative_url }})** | 米国株で直近に63営業日の高値を終値で上抜けた銘柄のうち、5営業日後にコスト控除後も利益が残った割合を、指定日の寄り前に分かる直近20営業日分で集計し、その前の20営業日と比べる。イベントCSVからの研究再現、ローカル日足と時点別の銘柄リストからの検出、FMPでの日次更新に対応。過去のイベントの割合であり、確率や買いシグナルではない。experimental | <span class="badge badge-optional">FMP任意</span> |
 | **Uptrend Analyzer** | 約2,800銘柄・11セクターの上昇トレンド比率を5コンポーネント複合スコアで診断 | <span class="badge badge-free">API不要</span> |
 | **Macro Regime Detector** | クロスアセット比率分析で構造的マクロレジーム転換（1-2年ホライズン）を検出 | <span class="badge badge-optional">FMP任意</span> |
 | **[US Market Bubble Detector]({{ '/ja/skills/us-market-bubble-detector/' | relative_url }})** | ミンスキー/キンドルバーガーフレームワークの8指標バブルメーター。ステージ別プレイブック付き | <span class="badge badge-free">API不要</span> |
@@ -236,6 +247,11 @@ permalink: /ja/skill-catalog/
 | **Edge Signal Aggregator** | edge-candidate-agent、theme-detector、sector-analyst、institutional-flow-trackerの出力を重み付け・重複排除・矛盾処理して確信度順ダッシュボードを生成 | <span class="badge badge-free">API不要</span> |
 | **[Signal Postmortem]({{ '/ja/skills/signal-postmortem/' | relative_url }})** | エッジパイプラインやスクリーナーのシグナル結果を記録・分析。TRUE_POSITIVE/FALSE_POSITIVE/REGIME_MISMATCH分類、edge-signal-aggregatorへのウェイトフィードバック、スキル改善バックログ生成 | <span class="badge badge-optional">FMP任意</span> |
 | **[Residual Edge Analyzer]({{ '/ja/skills/residual-edge-analyzer/' | relative_url }})** | 戦略のリターン系列を、宣言したベースライン・エクスポージャーと残差エッジに分解。HAC推定を用いたOLSアトリビューション、ローリング安定性、代替ベースライン感応度、レジーム別内訳を出力し、市場・モメンタム・セクターへの連動を超えた独自アルファの有無を判定 | <span class="badge badge-free">API不要</span> |
+| **[Cross-Sectional Edge Miner]({{ '/ja/skills/cross-sectional-edge-miner/' | relative_url }})** | 個別株の3つの選別指標を同じ時点の単純モメンタムと比較し、順位相関・五分位別収益・売買費用の影響を測定 | <span class="badge badge-free">API不要</span> |
+| **[Event Edge Miner]({{ '/ja/skills/event-edge-miner/' | relative_url }})** | 決算発表直前の予想と実績の差、初動、決算集中日ごとに同業他社との収益差を検証 | <span class="badge badge-free">API不要</span> |
+| **[Quant Method Selector]({{ '/ja/skills/quant-method-selector/' | relative_url }})** | トレード研究の問いに合わせて、統計検定、特徴量の診断、機械学習、検証方法を選ぶ。単純な比較対象、採用しない手法とその理由、情報漏れを防ぐ検証設計、最初の実験を示す。研究設計の相談用で、データ取得、モデル学習、バックテストの実行機能は持たない。experimental | <span class="badge badge-free">API不要</span> |
+| **[Trading Strategy Auditor]({{ '/ja/skills/trading-strategy-auditor/' | relative_url }})** | 完了したバックテストをフォワードテストの前に監査。証拠ファイルを SHA-256 で実行に結び付け、日次の NAV またはリターン系列から指標を再計算し、研究上の処分を 1 つ出力する（INVALID_BACKTEST、INSUFFICIENT_EVIDENCE、ARCHIVE、HOLD、SHADOW_REVIEW_CANDIDATE）。ベータ版。SHADOW_REVIEW_CANDIDATE には完全で事前宣言された証拠が必要なため、実行の多くは INSUFFICIENT_EVIDENCE か HOLD で終わる。実取引は承認しない | <span class="badge badge-free">API不要</span> |
+| **[Strategy Research Journal]({{ '/ja/skills/strategy-research-journal/' | relative_url }})** | 戦略ファミリーのリサーチ記録をオフラインの追記専用ジャーナルとして保持。仮説の改訂、全試行と実行、ホールドアウトの閲覧、理由つきの選択と却下を残し、試行数を透明に集計し、閲覧済みの検証期間を警告する。取引は承認しない。ベータ版の最初の増分で、監査向け台帳のエクスポート、計画との紐付け、ディスカバリー台帳へのマッピングは次回 | <span class="badge badge-free">API不要</span> |
 
 ---
 
@@ -297,6 +313,7 @@ permalink: /ja/skill-catalog/
 - **[Backtest Expert]({{ '/ja/skills/backtest-expert/' | relative_url }})** - 戦略仮説のプロフェッショナルグレード検証
 - **[manifoldbt Backtester]({{ '/ja/skills/manifoldbt-backtester/' | relative_url }})** - Executes a strategy spec and produces the metrics backtest-expert scores _(EN, awaiting translation)_
 - **Strategy Pivot Designer** - 停滞した戦略から新しいアプローチを生成
+- **[Strategy Research Journal]({{ '/ja/skills/strategy-research-journal/' | relative_url }})** - 全試行、改訂、却下、ホールドアウト閲覧を追記専用で記録
 
 ### ポートフォリオを管理したい
 
@@ -310,15 +327,21 @@ permalink: /ja/skill-catalog/
 
 ## API要件マトリクス
 
+[実行方法別のFMP利用条件、保存ファイル・代替手段、推定リクエスト数を確認する]({{ '/ja/fmp-access/' | relative_url }})。
+
 | スキル | FMP | FINVIZ Elite | Alpaca |
 |-------|-----|--------------|--------|
 | Exit Manager | - | - | - |
+| Trading Strategy Auditor | - | - | - |
+| Strategy Research Journal | - | - | - |
 | Backtest Expert | - | - | - |
 | Breadth Chart Analyst | - | - | - |
+| Breakout Breadth Analyzer | 任意 | - | - |
 | Breakout Trade Planner | - | - | - |
 | CANSLIM Screener | 必須 | - | - |
 | Contrarian Setup Gate | - | - | - |
 | COT Contrarian Detector | 必須 | - | - |
+| Cross-Sectional Edge Miner | - | - | - |
 | Crypto Regime Analyzer | - | - | - |
 | Data Quality Checker | - | - | - |
 | Dividend Growth Pullback Screener | 必須 | 推奨 | - |
@@ -338,6 +361,7 @@ permalink: /ja/skill-catalog/
 | Edge Strategy Designer | - | - | - |
 | Edge Strategy Reviewer | - | - | - |
 | Exposure Coach | - | - | - |
+| Failed Rally Screener | 任意 | - | - |
 | Finviz Screener | - | 任意 | - |
 | FTD Detector | 必須 | - | - |
 | Futures Position Sizer | - | - | - |
@@ -361,6 +385,9 @@ permalink: /ja/skill-catalog/
 | Portfolio Manager | - | - | 任意 |
 | Position Sizer | - | - | - |
 | Pre-Trade Discipline Gate | - | - | - |
+| Event Edge Miner | - | - | - |
+| Quant Method Selector | - | - | - |
+| Relative Strength Ranker | 任意 | - | - |
 | Residual Edge Analyzer | - | - | - |
 | Scenario Analyzer | - | - | - |
 | Sector Analyst | - | - | - |

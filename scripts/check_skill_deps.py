@@ -254,6 +254,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--drafts-dir"),
         )
     ],
+    "failed-rally-screener": [
+        SmokeContract(
+            "skills/failed-rally-screener/scripts/screen_failed_rally.py",
+            ("--help",),
+            expect_out=("usage:", "--prices"),
+        )
+    ],
     "ftd-detector": [
         SmokeContract(
             "skills/ftd-detector/scripts/ftd_detector.py",
@@ -287,6 +294,20 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             "skills/market-breadth-analyzer/scripts/market_breadth_analyzer.py",
             ("--help",),
             expect_out=("usage:", "--summary-url"),
+        )
+    ],
+    "cross-sectional-edge-miner": [
+        SmokeContract(
+            "skills/cross-sectional-edge-miner/scripts/mine_edges.py",
+            ("--help",),
+            expect_out=("usage:", "--check-hash", "--trials"),
+        )
+    ],
+    "breakout-breadth-analyzer": [
+        SmokeContract(
+            "skills/breakout-breadth-analyzer/scripts/analyze_breakout_breadth.py",
+            ("--help",),
+            expect_out=("usage:", "--daily-bars"),
         )
     ],
     "market-top-detector": [
@@ -375,6 +396,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "ingest"),
         )
     ],
+    "strategy-research-journal": [
+        SmokeContract(
+            "skills/strategy-research-journal/scripts/journal.py",
+            ("--help",),
+            expect_out=("usage:", "snapshot"),
+        )
+    ],
     "technical-analyst": [
         SmokeContract(
             "skills/technical-analyst/scripts/check_weekly_price_action.py",
@@ -408,6 +436,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             "skills/trading-skills-navigator/scripts/recommend.py",
             ("--help",),
             expect_out=("usage:", "--query"),
+        )
+    ],
+    "trading-strategy-auditor": [
+        SmokeContract(
+            "skills/trading-strategy-auditor/scripts/audit.py",
+            ("--help",),
+            expect_out=("usage:", "--manifest"),
         )
     ],
     "uptrend-analyzer": [

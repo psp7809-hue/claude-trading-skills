@@ -596,7 +596,7 @@ def test_docs_workflow_is_pinned_and_covers_issue_contract():
         "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1",  # pragma: allowlist secret
         "actions/setup-python": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",  # pragma: allowlist secret
         "astral-sh/setup-uv": "36300bab3f61b84e19f32b6bd26b7897f3c7e951",  # pragma: allowlist secret
-        "ruby/setup-ruby": "dded702b094698505298fa97dd589e6cd7f0db38",  # pragma: allowlist secret
+        "ruby/setup-ruby": "d04e0ade5751d863a3a446549819cebffb0a6973",  # pragma: allowlist secret
         "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",  # pragma: allowlist secret
         "actions/download-artifact": "9000827ccba6bdab643e8b6fd33ac0654aef8333",  # pragma: allowlist secret
         "actions/cache": "55cc8345863c7cc4c66a329aec7e433d2d1c52a9",  # pragma: allowlist secret
@@ -842,11 +842,18 @@ def test_committed_fmp_exception_is_exact_scoped_and_expiring(tmp_path):
     entries = json.loads((ROOT / "config/docs-external-link-allowlist.json").read_text())["entries"]
     by_url = {entry["url"]: entry for entry in entries}
     # Pin the committed set so a new exception needs a deliberate test change.
-    assert set(by_url) == {FMP_DOCS, "https://uptrend-dashboard.streamlit.app"}
+    fmp_urls = {
+        FMP_DOCS,
+        FMP_DOCS + "/stable/historical-price-eod-full",
+        "https://site.financialmodelingprep.com/faqs?code=chart",
+    }
+    assert set(by_url) == fmp_urls | {"https://uptrend-dashboard.streamlit.app"}
+    for url in fmp_urls:
+        fmp = by_url[url]
+        assert fmp["statuses"] == [403]
+        assert fmp["owner"] == "tradermonty"
+        assert fmp["expires_on"] == "2027-06-30"
     fmp = by_url[FMP_DOCS]
-    assert fmp["statuses"] == [403]
-    assert fmp["owner"] == "tradermonty"
-    assert fmp["expires_on"] == "2027-06-30"
     errors, report, _, _ = scoped_run(tmp_path, [_response(403), _response(403)], entries=[fmp])
     assert errors == []
     assert report["summary"]["unverifiable"] == 1

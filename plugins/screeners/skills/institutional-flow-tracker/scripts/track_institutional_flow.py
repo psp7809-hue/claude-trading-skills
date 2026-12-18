@@ -16,8 +16,9 @@ Usage:
 
 Requirements:
     - FMP API key (set FMP_API_KEY environment variable or pass --api-key)
-    - ~2 API calls per analyzed stock (summary + top holders), plus a one-time
-      quarter probe. Free tier (250 req/day) covers roughly 100 stocks/day.
+    - Access to the company screener and 13F institutional ownership data.
+      Allow one screener request, one or more quarterly summary requests
+      per stock and a top holders request when a summary is available.
 """
 
 import argparse
@@ -31,6 +32,8 @@ from fmp_client import FMPClient
 
 # Add scripts directory to path for data_quality import
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from _report_provenance import capture, documented  # noqa: E402
 from data_quality import (
     coverage_grade,
     current_quarter,
@@ -300,9 +303,20 @@ class InstitutionalFlowTracker:
             self.empty_reason = universe_reason
             return []
 
-        # Filter by sector if specified
+        # Skip malformed rows (not an object, or no text symbol); the check above
+        # guarantees at least one usable row remains.
+        usable = [s for s in stocks if isinstance(s, dict) and _has_text(s.get("symbol"))]
+        if len(usable) < len(stocks):
+            print(f"Skipped {len(stocks) - len(usable)} malformed screener rows")
+        stocks = usable
+
+        # Filter by sector if specified (a non-text sector never matches)
         if sector:
-            stocks = [s for s in stocks if (s.get("sector") or "").lower() == sector.lower()]
+            stocks = [
+                s
+                for s in stocks
+                if isinstance(s.get("sector"), str) and s["sector"].lower() == sector.lower()
+            ]
             print(f"Filtered to {len(stocks)} stocks in {sector} sector")
             if not stocks:
                 self.empty_reason = "no_stocks_in_sector"
@@ -531,6 +545,7 @@ def _finish_empty_run(tracker: InstitutionalFlowTracker, results: list) -> None:
         sys.exit(code)
 
 
+@capture
 def main():
     parser = argparse.ArgumentParser(
         description="Track institutional ownership changes across stocks",
@@ -543,7 +558,7 @@ Examples:
   # Focus on Technology sector
   python3 track_institutional_flow.py --sector Technology --min-institutions 20
 
-  # Custom screening with limited API calls (free tier friendly)
+  # Limit the number of stocks to reduce API calls
   python3 track_institutional_flow.py --limit 50 --min-change-percent 5
 
   # Custom output directory
@@ -593,7 +608,7 @@ Examples:
         type=int,
         default=100,
         help="Number of stocks to fetch from screener (default: 100). "
-        "Lower values save API calls for free tier.",
+        "Lower values reduce API calls.",
     )
     parser.add_argument("--output", type=str, help="Output file path for JSON results")
     parser.add_argument(
@@ -635,7 +650,7 @@ Examples:
             os.makedirs(args.output_dir, exist_ok=True)
             json_output = os.path.join(args.output_dir, os.path.basename(json_output))
         with open(json_output, "w", encoding="utf-8") as f:
-            json.dump(results, f, indent=2)
+            json.dump(documented(results), f, indent=2)
         print(f"JSON results saved to: {json_output}")
 
     # Generate markdown report

@@ -1,5 +1,6 @@
 """#969: ZERO_RESULT_REASON codes and exit codes for screening runs that end empty."""
 
+import json
 import sys
 
 import pytest
@@ -215,7 +216,7 @@ def test_unknown_reason_falls_back_to_exit_1(capsys):
 def test_reports_are_still_written_before_a_failing_exit(monkeypatch, tmp_path, capsys):
     with pytest.raises(SystemExit):
         run_cli(monkeypatch, tmp_path, provider_for([], None), "--output", "out.json")
-    assert (tmp_path / "out.json").read_text().strip() == "[]"
+    assert json.loads((tmp_path / "out.json").read_text())["results"] == []
 
 
 def test_error_body_without_client_error_flag_is_not_clean_missing_data(
@@ -262,3 +263,38 @@ def test_retry_that_recovers_clears_an_earlier_probe_failure(monkeypatch, tmp_pa
         return [_summary(shares=5_100_000)]
 
     expect_exit(monkeypatch, tmp_path, provider, capsys, 0, "no_stocks_meeting_criteria")
+
+
+@pytest.mark.parametrize(
+    "bad_row",
+    [None, "AAA", 42, {"symbol": "B", "sector": 42}, {"symbol": 42, "sector": "Energy"}],
+)
+def test_malformed_rows_are_skipped_not_a_crash(monkeypatch, tmp_path, capsys, bad_row):
+    # One malformed screener row must not crash the whole screen.
+    expect_exit(
+        monkeypatch,
+        tmp_path,
+        provider_for([_stock("AAA"), bad_row], _summary()),
+        capsys,
+        0,
+        "no_stocks_in_sector",
+        "--sector",
+        "Energy",
+    )
+
+
+@pytest.mark.parametrize("bad_row", [None, 42, {"symbol": 42, "sector": "Technology"}])
+def test_valid_rows_are_still_screened_next_to_malformed_ones(
+    monkeypatch, tmp_path, capsys, bad_row
+):
+    seen = []
+
+    def provider(self, path, **params):
+        if path == "company-screener":
+            return [_stock("AAA"), bad_row]
+        seen.append(params.get("symbol"))
+        return [_summary()]
+
+    run_cli(monkeypatch, tmp_path, provider, "--sector", "Technology")
+    assert reason_lines(capsys) == []
+    assert set(seen) == {"AAA"}

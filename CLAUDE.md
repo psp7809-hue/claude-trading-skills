@@ -233,12 +233,14 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 |-------|---------|--------------|--------|-------|
 | **Backtest Expert** | ❌ Not used | ❌ Not used | ❌ Not used | User provides strategy parameters |
 | **Breadth Chart Analyst** | ❌ Not used | ❌ Not used | ❌ Not used | Chart screenshot input |
+| **Breakout Breadth Analyzer** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional daily update of split-adjusted daily bars using FMP_API_KEY, cached locally |
 | **Breakout Trade Planner** | ❌ Not used | ❌ Not used | ❌ Not used | Consumes VCP screener output; pure calculation + Alpaca order templates |
 | **CANSLIM Screener** | ✅ Required | ❌ Not used | ❌ Not used | US stock fundamentals via FMP |
 | **COT Contrarian Detector** | ✅ Required | ❌ Not used | ❌ Not used | CFTC COT data via FMP; requires Premium+ plan |
 | **Contrarian Setup Gate** | ❌ Not used | ❌ Not used | ❌ Not used | Reads the three upstream contrarian-pipeline report JSONs; works offline |
+| **Cross-Sectional Edge Miner** | ❌ Not used | ❌ Not used | ❌ Not used | Checked research_panel 1.0 snapshot with market close and market capitalization |
 | **Crypto Regime Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Free public API, no key; universe, price history, BTC dominance; Public futures endpoint for perp funding; component skipped if unreachable; Offline snapshot path (--input-json); schema in references |
-| **Data Quality Checker** | ❌ Not used | ❌ Not used | ❌ Not used | Local markdown validation; works offline |
+| **Data Quality Checker** | ❌ Not used | ❌ Not used | ❌ Not used | Local markdown validation; works offline; Research panel manifest and CSV structural checks; no network, no provider verification |
 | **Dividend Growth Pullback Screener** | ✅ Required | 🟡 Optional (Recommended) | ❌ Not used | Financial Modeling Prep API; FMP-only mode needs a plan that includes the stock screener, otherwise use FINVIZ |
 | **Dividend Growth Ranker** | ❌ Not used | ❌ Not used | ❌ Not used | Dated universe, split-consistent prices, and regular-dividend events in a local JSON snapshot; Deterministic standard-library Python engine; no network or API key required; Optional external FMP MCP acquisition for snapshot preparation; the engine does not call the provider |
 | **Downtrend Duration Analyzer** | ✅ Required | ❌ Not used | ❌ Not used | FMP stock universe and historical prices; the company screener needs a paid FMP plan (HTTP 402/403 on a Basic key) |
@@ -254,10 +256,12 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Edge Signal Aggregator** | ❌ Not used | ❌ Not used | ❌ Not used | Aggregates signals from edge-finding skills |
 | **Edge Strategy Designer** | ❌ Not used | ❌ Not used | ❌ Not used | Converts edge concepts into strategy drafts |
 | **Edge Strategy Reviewer** | ❌ Not used | ❌ Not used | ❌ Not used | Deterministic scoring on local YAML drafts |
+| **Event Edge Miner** | ❌ Not used | ❌ Not used | ❌ Not used | Checked research_panel 1.0 snapshot and timestamped earnings events JSON |
 | **Exit Manager** | ❌ Not used | ❌ Not used | ❌ Not used | Saved long-position data; no broker execution |
 | **Exposure Coach** | ❌ Not used | ❌ Not used | ❌ Not used | Synthesizes signals from other skills; pure calculation |
-| **FTD Detector** | ✅ Required | ❌ Not used | ❌ Not used | Daily QQQ/SPY OHLCV via FMP |
+| **FTD Detector** | ✅ Required | ❌ Not used | ❌ Not used | Daily ^GSPC and ^IXIC history and quotes via FMP. --nasdaq-symbol QQQ selects an ETF proxy. --input-dir reads an existing snapshot without live calls. |
 | **FXMacroData Calendar** | ❌ Not used | ❌ Not used | ❌ Not used | FXMacroData REST API; public USD calendar rows work without a key |
+| **Failed Rally Screener** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional fresh dividend-adjusted daily OHLC via FMP_API_KEY (--fmp); access depends on the FMP plan |
 | **Finviz Screener** | ❌ Not used | 🟡 Optional | ❌ Not used | FINVIZ Elite API |
 | **Futures Position Sizer** | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; consumes contrarian-setup-gate's READY_FOR_PLAN report or explicit direction/entry/stop flags; works offline |
 | **IBD Distribution Day Monitor** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API; SPY works on a Basic key, but QQQ history can be refused (HTTP 402/403) and needs a paid FMP plan |
@@ -279,6 +283,8 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Portfolio Manager** | ❌ Not used | ❌ Not used | 🟡 Optional | Required for full brokerage analysis; local CSV/saved-position allocation review needs no credentials |
 | **Position Sizer** | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; works offline |
 | **Pre-Trade Discipline Gate** | ❌ Not used | ❌ Not used | ❌ Not used | Reads local checklist, workflow artifacts, and trader-memory-core state; works offline |
+| **Quant Method Selector** | ❌ Not used | ❌ Not used | ❌ Not used | — |
+| **Relative Strength Ranker** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional standalone acquisition using FMP_API_KEY and applicable endpoint entitlements |
 | **Residual Edge Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Analyzes aligned local CSV and JSON inputs; works offline |
 | **Scenario Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Headline / news search via WebSearch |
 | **Sector Analyst** | ❌ Not used | ❌ Not used | ❌ Not used | Chart screenshot input |
@@ -293,12 +299,14 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Stockbee Momentum Burst Screener** | ✅ Required | ❌ Not used | ❌ Not used | Live US universe and daily OHLCV via Financial Modeling Prep; --fmp-universe needs a plan that includes the company screener |
 | **Stockbee Setup Fluency Trainer** | 🟡 Optional | ❌ Not used | ❌ Not used | Financial Modeling Prep daily OHLCV for automatic outcome updates when local prices are unavailable |
 | **Strategy Pivot Designer** | ❌ Not used | ❌ Not used | ❌ Not used | Pivot proposal generator; pure calculation |
+| **Strategy Research Journal** | ❌ Not used | ❌ Not used | ❌ Not used | Standard-library CLI with an append-only local log; works offline; JSON research events entered by the user; evidence files are hashed, never read |
 | **Technical Analyst** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional weekly OHLCV fallback for contrarian confirmation (Shapiro step 3) |
 | **Theme Detector** | 🟡 Optional | 🟡 Optional (Recommended) | ❌ Not used | Financial Modeling Prep API |
 | **Trade Hypothesis Ideator** | ❌ Not used | ❌ Not used | ❌ Not used | Hypothesis generation from journal/data inputs; pure calculation |
 | **Trade Performance Coach** | ❌ Not used | ❌ Not used | ❌ Not used | Works from local trader-memory / postmortem / journal records; no network or paid API required |
 | **Trader Memory Core** | 🟡 Optional | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
 | **Trading Skills Navigator** | ❌ Not used | ❌ Not used | ❌ Not used | Reads local skills-index.yaml + workflows/*.yaml (or bundled snapshot); no network |
+| **Trading Strategy Auditor** | ❌ Not used | ❌ Not used | ❌ Not used | Standard-library CLI that recomputes metrics from local files; works offline; Dated NAV or net-return CSV series, optional fills, episodes and distributions CSV, optional trial ledger, perturbation, replay and sensitivity JSON, and optional upstream reports from backtest-expert, manifoldbt-backtester, data-quality-checker, residual-edge-analyzer and edge-strategy-reviewer; JSON manifest with SHA-256 bindings |
 | **US Market Bubble Detector** | ❌ Not used | ❌ Not used | ❌ Not used | User provides indicators |
 | **US Stock Analysis** | ❌ Not used | ❌ Not used | ❌ Not used | User provides the ticker or question, optionally own data; Current market data via web search |
 | **US Undervalued Growth Screener** | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | Claude Code-native direct REST path using FMP_API_KEY. Bulk responses are cached and written to local artifacts; only compact screening results are returned to the model. Plan-gated bulk endpoints use bounded per-symbol fallbacks. Discovery needs a plan that includes the company screener (HTTP 402/403 on a Basic key); there is no legacy v3 fallback. |
@@ -367,10 +375,9 @@ export ALPACA_PAPER="true"  # or "false" for live trading
 - **Note:** Paper trading account recommended for testing MCP integration
 
 **Recommendations by Use Case:**
-- **Dividend Screening:** FMP free tier + FINVIZ Elite ($330/year) for optimal performance
-- **Budget Dividend Screening:** FMP-only mode needs a plan that includes the stock screener; on the free plan use `--use-finviz`
+- **Dividend Screening:** FMP-only mode needs company screener access. `--use-finviz` uses FINVIZ Elite for the initial list. Both paths still require live FMP data for individual stocks. See [access by mode](docs/en/fmp-access.md).
 - **Portfolio Management:** Alpaca paper account (free) for practice, live account for production
-- **Options Education:** FMP free tier is enough for theoretical pricing; Options Strategy Advisor works with theoretical pricing alone
+- **Options Education:** Options Strategy Advisor can price options locally with user-supplied inputs
 
 #### API Script Pattern
 
@@ -801,7 +808,7 @@ These skills fetch future events via FMP API:
 - Parse JSON responses
 - Generate chronological markdown reports
 - Include impact assessment (High/Medium/Low)
-- Free tier (250 calls/day) is sufficient for most users
+- Check each calendar endpoint separately. A Basic key returned HTTP 402 for the economic calendar in November 2026.
 
 **Output Pattern:**
 ```markdown

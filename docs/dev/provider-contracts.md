@@ -36,6 +36,8 @@ config/provider-contracts/
     income-statement.v2.json
     ratios.v2.json
     economic-calendar.v2.json
+    aftermarket-quote.v1.json
+    commitment-of-traders-report.v1.json
   trader-monty/
     market-breadth-data.v1.json
     market-breadth-summary.v1.json
@@ -50,7 +52,7 @@ Location follows `config/ci-test-policy.yaml`'s convention: data lives under
 
 ## FMP required numeric finiteness (Issue #332)
 
-All 39 numeric-only required fields across the ten numeric-bearing FMP contracts
+All numeric-only required fields across the FMP contracts
 explicitly declare `finite: true`. This rejects NaN, positive/negative infinity,
 and integers outside finite float range with fatal
 `non_finite_required_field:<field>`, even when HTTP status is 200. A valid JSON
@@ -310,11 +312,21 @@ exiting, so a CI/scheduler consumer can tell "an ordinary quiet day" apart from
 fixed exit code (and, for pead-screener, a log level); an unrecognized/`unknown`
 reason falls back to exit 1 in every script.
 
+For earnings-trade-analyzer and both PEAD modes, `history_budget_exhausted`
+means that eligible candidates remained but the local `--max-api-calls` limit
+(default 200 per run) prevented any price-based decision. This includes a
+blocked retry or fallback on the first lookup, or a budget-trimmed run in which
+none of the retained price histories could be evaluated. A missing session is
+not a measured 0% gap. Both scripts exit 1 before writing reports. An FMP
+quota or HTTP 429 alone does not trigger this code.
+Spending the last call on usable prices is valid, even if the gap filter then
+rejects every evaluated candidate. Existing selection reasons take precedence
+when no candidate is eligible.
+
 **earnings-trade-analyzer** (`analyze_earnings_trades.py`, `_ZERO_RESULT_MESSAGES`;
 falsy/non-list calendar bodies evaluated first in `classify_empty_calendar`;
-`profiles_budget_exhausted` is also emitted directly from the
-`except ApiCallBudgetExceeded` around the profile fetch in `main()`;
-the rest in `explain_empty_selection` in fixed order, first match wins):
+budget stops handled in `main()`, empty selections in `explain_empty_selection`
+in fixed order, first match wins):
 
 | Code | Condition | Exit |
 |---|---|---|
@@ -323,6 +335,7 @@ the rest in `explain_empty_selection` in fixed order, first match wins):
 | `earnings_calendar_empty_with_market_sessions` | the calendar returned a clean `[]`, but the identical inclusive date window sent to FMP contains at least one XNYS session; possible silent provider drop | 1 |
 | `market_calendar_unavailable` | the shared XNYS calendar could not classify a clean `[]`; query failure is not treated as a quiet window (a missing `pandas-market-calendars` package is not a zero-result reason: it exits 2 with a requirements.txt hint) | 1 |
 | `profiles_budget_exhausted` | profile fetching raised `ApiCallBudgetExceeded` (including after partial retrieval), or profiles came back empty and the budget is exhausted (`api_stats["budget_remaining"] == 0` or `rate_limit_reached`) | 1 |
+| `history_budget_exhausted` | no local budget for history after selection, or `ApiCallBudgetExceeded` during history retrieval before any evaluation | 1 |
 | `no_profiles_returned` | ≥1 earnings symbol, but `get_company_profiles` returned nothing | 1 |
 | `profiles_missing_required_field:marketCap` | ≥1 profile came back, but none has a usable numeric `marketCap` (non-bool `int`/`float`, finite) | 1 |
 | `profiles_missing_required_field:exchange` | ≥1 usable market cap exists, but none of those profiles has a string `exchange` | 1 |
@@ -346,11 +359,24 @@ when `candidates` is non-empty):
 | `calendar_fetch_failed` | Mode A: the calendar fetch returned no usable body (`None` on transport/HTTP/rate-limit failure, or a non-list body); non-dict rows are ignored, never dereferenced | 1 | ERROR |
 | `calendar_budget_exhausted` | Mode A: the per-day calendar fetch (`lookback_days + 1` calls) raised `ApiCallBudgetExceeded`; raise `--max-api-calls` or lower `--lookback-days` | 1 | ERROR |
 | `profiles_budget_exhausted` | Mode A: profile fetching raised `ApiCallBudgetExceeded` (including after partial retrieval), or profiles came back empty and the budget is exhausted (`budget_remaining == 0` or `rate_limit_reached`) | 1 | ERROR |
+| `history_budget_exhausted` | Both modes: no local budget for history after selection, or `ApiCallBudgetExceeded` during history retrieval before any evaluation | 1 | ERROR |
 | `no_profiles_returned` | Mode A: ≥1 symbol, but `get_company_profiles` returned nothing and the budget is not exhausted | 1 | ERROR |
 | `profiles_missing_required_field:marketCap` | Mode A: no candidate passed the cap filter **and** no profile has a coercible `marketCap` *or* `mktCap` — see the value-based nuance below | 1 | ERROR |
 | `all_below_market_cap_floor` | Mode A: at least one profile has a usable market cap, but every candidate's cap is below `--min-market-cap` | 0 | INFO |
 | `no_input_candidates` | Mode B: no record in the input JSON met the `--min-grade` filter | 0 | INFO |
 | *(fallback)* `unknown` / any other reason not in the table | none of the above matched | 1 | ERROR |
+
+**PEAD history selection.** Mode A requests unresolved profiles in symbol
+order and prioritizes eligible symbols by descending market cap, then ascending
+symbol. Mode B keeps input order after grade filtering. Tied stages and scores
+retain this order. JSON `metadata` and Markdown report `candidates_eligible`,
+`candidates_retained` and `candidates_omitted_by_budget` before gap filtering and
+`--top`. A local budget stop during a lookup counts that candidate and the
+remaining suffix as omitted. `budget_status` is `partial` for any omissions,
+otherwise `complete`. Timing counters cover retained candidates in Mode A
+and remain null in Mode B. These counts describe request selection only.
+Missing prices can still prevent evaluation of a retained candidate, so
+[evaluation coverage](evaluation-coverage-contract.md) is a separate measure.
 
 **pead-screener's `marketCap` check is value-based, not just key-presence.**
 `_coerce_market_cap()` treats a present-but-`null` (or non-numeric, or
@@ -365,7 +391,10 @@ than 100% coincidental missing fundamentals data. Contrast this with
 value-based usability check), which collapses a missing/null/non-numeric cap to
 `0.0` so the plain `<` floor comparison never raises — that fallback is for a
 *single* bad profile among otherwise-usable ones, not the "everything is null"
-signal above.
+signal above. In Mode A a `/stable/company-screener` row whose cap is unusable
+is treated like an absent symbol and re-fetched through `/stable/profile`, so
+the bulk and per-symbol paths select the same candidates; only a symbol whose
+re-fetch also yields no usable cap falls to that `0.0` fallback.
 
 **vcp-screener `--universe-us`** (`screen_vcp.py`, `_ZERO_RESULT_REASONS`;
 universe codes from `explain_empty_universe` in `us_universe.py`, later-stage codes
@@ -421,7 +450,7 @@ an exit-1 run still writes an empty `[]` file):
 | `universe_missing_required_field:sector` | `--sector` was given but no row has a non-blank `sector`. Checked before the sector filter | 1 |
 | `incomplete_evaluation` | nothing qualified and at least one analyzed stock got no well-formed summary answer: None (HTTP error, 429, exception) or a non-list body such as a 200 error object. Only a list body is a decision, and a clean `[]` means no 13F filing for that quarter and counts as evaluated. A more recent quarter than the one analyzed whose last attempt failed also leaves the stock unevaluated; a retry that recovers clears it | 1 |
 | `no_ownership_data` | nothing qualified and no analyzed stock returned a 13F summary at all. The 13F endpoint is empty on a Basic key, so this is treated as a plan or provider problem | 1 |
-| `no_stocks_in_sector` | rows exist but none matches `--sector` | 0 |
+| `no_stocks_in_sector` | rows exist but no usable row matches `--sector`. Rows that are not objects or lack a non-blank text `symbol` are skipped before the filter, and a non-text `sector` never matches | 0 |
 | `no_tradable_stocks` | every row is an ETF, fund or inactive listing | 0 |
 | `no_stocks_meeting_criteria` | at least one stock had a 13F summary, every analyzed stock was evaluated, and none passed grade C, `--min-change-percent` or `--min-institutions` | 0 |
 
@@ -482,7 +511,7 @@ empty run exited 1 with only "No stocks found matching all criteria", including 
 | `all_candidates_rejected` | the universe was usable and every candidate was rejected by a named criterion on usable data; an ordinary quiet day. No output file is written, as before. | 0 |
 | *(fallback)* any other reason not in the table | none of the above matched | 1 |
 
-Missing/null/invalid eligible dividend amounts are unresolved rather than measured CAGR failures. In Gate 1, missing/invalid price or annual dividend marks the screen incomplete; reported zero remains measured. Revenue growth requires four finite numeric revenue observations before comparison. A valid empty dividend history remains a measured rejection. These checks cover the four paths in #1000; they are not an audit of every optional analyzer field.
+Missing/null/invalid eligible dividend amounts are unresolved rather than measured CAGR failures. In Gate 1, missing/invalid price or annual dividend marks the screen incomplete; reported zero remains measured. Revenue growth requires four finite numeric revenue observations before comparison. A history of fewer than four periods is an income-statement depth rejection only when every returned period carries a finite numeric revenue; otherwise it is unresolved. A valid empty dividend history remains a measured rejection. These checks cover the four paths in #1000; they are not an audit of every optional analyzer field.
 
 The `--use-finviz` pre-screen failure ("FINVIZ pre-screening failed or returned no
 results") is not a company-screener failure and keeps its existing ERROR and exit 1 with
@@ -561,15 +590,19 @@ Before this change `scan --fmp-universe` exited 0 in every empty case above and
 printed only "Wrote ..." lines. Reports and state are still written on exit 1.
 
 **earnings-calendar** (`fetch_earnings_fmp.py`, `_ZERO_RESULT_REASONS`,
-`explain_empty_filter`). The reason line is printed after the (empty) `[]` JSON is
-written to stdout. The run is decided per earnings symbol: a symbol counts as evaluated
-only if the market-cap floor or the US-exchange filter rejected it on usable data (a
-finite numeric `marketCap`; a string `exchange` unless `us_only` is off). A symbol
-whose profile never came back, lacks a usable `marketCap`, or (after clearing the cap
-floor) lacks `exchange` is not evaluated. Before this change `filter_by_market_cap`
-dropped those rows silently, so a profile outage ended with `[]` and exit 0. A profile
-with a null or non-numeric `marketCap` is now skipped the same way a missing one always
-was, instead of raising `TypeError`. Non-empty runs are unchanged. First match wins:
+`_no_output_reason`). Each distinct symbol needs a finite numeric `marketCap`.
+Symbols below $2B are excluded even if their exchange is missing. At or above the
+floor, US-only filtering also requires a nonblank string `exchange`. Both passing
+and rejected symbols count as evaluated.
+
+If any symbol remains unevaluated, the fetcher exits 1 and reports the count on
+stderr. When some rows would pass, it withholds the partial list and leaves stdout
+empty (#1095). A failed calendar fetch also leaves stdout empty. Both rules apply
+with or without `--with-provenance`. Whenever the fetcher writes JSON, it returns
+an array by default. With `--with-provenance`, it places that array in `results`
+alongside `data_provenance`. If no rows pass after a successful calendar fetch,
+the array is empty and the existing reason codes apply (#969). A complete
+non-empty run emits no reason line. Generate reports only on exit 0.
 
 | Code | Condition | Exit |
 |---|---|---|
@@ -578,8 +611,8 @@ was, instead of raising `TypeError`. Non-empty runs are unchanged. First match w
 | `no_earnings_rows` | rows came back but none carries a `symbol` | 0 |
 | `no_profiles_returned` | every earnings symbol is missing its profile | 1 |
 | `profiles_missing_required_field:marketCap` | every symbol has a profile but none has a usable `marketCap` | 1 |
-| `profiles_missing_required_field:exchange` | every symbol clears the cap floor on usable data but none has a string `exchange` | 1 |
-| `incomplete_profile_evaluation` | some symbols were rejected on usable data and others were not evaluated, or the unevaluated symbols fail for different reasons | 1 |
+| `profiles_missing_required_field:exchange` | every symbol clears the cap floor on usable data but none has a nonblank string `exchange` | 1 |
+| `incomplete_profile_evaluation` | some symbols passed or were rejected on usable data and others were not evaluated, or the unevaluated symbols fail for different reasons | 1 |
 | `all_below_market_cap_floor` | every symbol was evaluated and rejected by the $2B floor | 0 |
 | `all_non_us_exchange` | every symbol cleared the floor and was rejected by the US-exchange filter | 0 |
 | `mixed_filters_rejected_all` | every symbol was evaluated and rejected, by a mix of both filters | 0 |
@@ -975,21 +1008,23 @@ endpoints, and are excluded.
 | `sp500-constituent` (v3 alias: `sp500_constituent`) | ✅ `sp500-constituent.v1.json` | vcp-screener, parabolic-short-trade-planner call `get_sp500_constituents`; pead-screener/earnings-trade-analyzer/ibd-distribution-day-monitor vendor the compat rename but do not call it | covered |
 | `income-statement` | ✅ `income-statement.v2.json` | canslim-screener, dividend-growth-pullback-screener, value-dividend-screener — ad-hoc consumers (their own inline FMP fetch layer) | — |
 | `ratios` | ✅ `ratios.v2.json` | value-dividend-screener — ad-hoc consumer | — |
-| `profile-bulk` | ❌ | parabolic-short-trade-planner | slice 2 |
-| `aftermarket-quote` | ❌ | parabolic-short-trade-planner | slice 2 |
-| `institutional-ownership/symbol-positions-summary` | ❌ | canslim-screener | slice 2 |
-| `etf/holdings` | ❌ | theme-detector | slice 2 |
+| `profile-bulk` | ⛔ plan-gated, see "Plan-gated FMP endpoints (#967)" | parabolic-short-trade-planner (`get_profile_bulk`, no caller in `skills/*/scripts`) | no contract until a plan serves it |
+| `aftermarket-quote` | ✅ `aftermarket-quote.v1.json` | parabolic-short-trade-planner (client method; not wired into pre-market planning) | — |
+| `institutional-ownership/symbol-positions-summary` | ⛔ plan-gated, see "Plan-gated FMP endpoints (#967)" | canslim-screener, institutional-flow-tracker | no contract until a plan serves it |
+| `etf/holdings` | ⛔ plan-gated, see "Plan-gated FMP endpoints (#967)" | theme-detector | no contract until a plan serves it |
 | `economic-calendar` | ✅ | economic-calendar-fetcher | recorded contract + consumer validation; #332 economic-calendar slice |
 | `historical-price-eod/light` | ✅ | news-reaction-failure-analyzer | recorded SPY window; finite price contract |
-| `commitment-of-traders-report` | ❌ | cot-contrarian-detector | slice 2 |
+| `commitment-of-traders-report` | ✅ `commitment-of-traders-report.v1.json` | cot-contrarian-detector (`get_report`; the market list `commitment-of-traders-list` is a separate endpoint with no contract) | recorded 2026-12-16, fixed ES window |
 
-This table defines slice 2's completion criteria: every row marked ❌ needs its own
-contract file before slice 2 can close. `company-screener` (✅ as of slice 2a)
+This table defines slice 2's completion criteria: every row needs either its own
+contract file (✅) or a recorded plan-gating decision (⛔). No row may stay ❌;
+`scripts/tests/test_fmp_endpoint_inventory.py` enforces this. `company-screener` (✅ as of slice 2a)
 also carries the field-usage inventory across its ten ad-hoc consumers, and the
 headings above now name the two remaining deferred pieces for that endpoint:
-consumer zero-result reason codes (slice 2b) and the remaining ❌ rows (each its
-own endpoint contract; several need dynamic-date or weekly-report recording
-windows for the canary query, e.g. `economic-calendar` / `commitment-of-traders-report`).
+consumer zero-result reason codes (slice 2b) and the former ❌ rows. Those are now
+either contracted (`commitment-of-traders-report`, recorded over a fixed historical
+window like `economic-calendar`) or recorded as plan-gated (see the section at the
+end of the Issue #967 notes).
 
 ## All-null detection follow-up (#332)
 
@@ -1053,7 +1088,7 @@ was bypassed. Binance has no recorded real response and no scheduled canary,
 by decision, not by omission.
 
 - Providers still without contracts: none of the providers listed in #966. Binance (offline-only, see "Binance funding contract"), Alpaca (offline-only, see "Alpaca contracts"), yfinance and FXMacroData (see "yfinance download contracts" and "FXMacroData calendar contract") are covered. CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
-- Every `/stable` endpoint above marked ❌ in the "Covered in slice 1" column.
+- The three plan-gated `/stable` endpoints above (⛔); they need a plan that serves them before a real contract can be recorded.
 - Fixing the `earnings-calendar` `time` gap (#352) — only documented here.
 - Promoting the canary to fail-closed.
 - `skills-index.yaml` schema changes.
@@ -1337,6 +1372,71 @@ FMP/CSV/`all` health policy is unchanged. Hosted/scheduled acceptance, other
 providers and other #332 work remain open; no notification Issue or workflow
 was dispatched by these local tests.
 
+## Aftermarket quote slice (Issue #967)
+
+`aftermarket-quote.v1.json` records the public AAPL response returned by the
+connected FMP quote tool on 2026-12-08. The tool exposes the response payload,
+not raw HTTP status or subscription tier; this is response-shape evidence, not
+a direct HTTP or freshness check. The fixture keeps the recorded field names
+and types; its numeric values are fictional. Only `bidSize` and `askSize` are optional
+observed fields. Required `symbol`, `bidPrice`, `askPrice`, `volume` and
+`timestamp` describe the representative AAPL probe. Numeric fields require
+finite JSON numbers (integers or floats); missing, null, renamed or wrong-type
+required values and an empty probe response are fatal contract anomalies.
+This minimum is probe-specific and does not establish all-symbol availability.
+
+The standalone client maps `bidPrice` / `askPrice` to `bid` / `ask`, preserving
+legacy aliases only when the canonical key is absent. `price`, `high` and `low`
+are absent in the recording and remain `None`; no last-trade price or intraday
+range is synthesized from quotes. The Phase 2 pre-market planner does not yet
+call this method, so this fixes a client normalization defect without claiming
+an observed change to current plan output. A local fixture makes the consumer
+regression test runnable without repository-level configuration. Root tests
+ensure that fixture agrees with the recorded contract and mutate required
+fields to verify the contract/canary drift alarms. The standalone client does
+not import or enforce the repository-level contract at runtime.
+
+The canary automatically discovers the new contract: one GET per endpoint,
+no retries or slack. Its default FMP budget grows from 11 to 12 requests; an
+explicit `--max-calls` below the loaded contract count still refuses before
+any network request. The weekly workflow and its configured API key are
+unchanged. Direct entitlement has not been verified locally; HTTP denials and
+empty responses are reported as anomalies, never counted as successful skips.
+
+Issue #967 is completed by the following two changes, recorded 2026-12-16.
+
+`commitment-of-traders-report` has a recorded contract,
+`config/provider-contracts/fmp/commitment-of-traders-report.v1.json`. It was recorded
+by a direct HTTP call with `FMP_API_KEY`: HTTP 200, 13 weekly rows for `symbol=ES`,
+`from=2026-09-01`, `to=2026-12-01`. The twelve required fields are the eleven fields
+`cot-contrarian-detector` reads from report rows, plus `symbol` as the row's identity.
+The fixture is the three newest rows, trimmed to those fields. The consumer test is
+`skills/cot-contrarian-detector/scripts/tests/test_cot_report_contract.py` and the
+root test is `scripts/tests/test_cot_report_provider_contract.py`. The canary
+discovers the contract on its own: one GET per endpoint, and the default FMP budget
+grows from 12 to 13 requests. The same key returned the data, but its plan tier was
+not checked, so the index's Premium+ note is neither confirmed nor refuted. The market
+list endpoint `commitment-of-traders-list` is not covered by any contract.
+
+### Plan-gated FMP endpoints (#967)
+
+Three endpoints could not be recorded because the available key is refused. On
+2026-12-16 each returned HTTP 402 "Restricted Endpoint ... not available under your
+current subscription" for the query shown. No contract, fixture or canary probe is
+added for them, because a synthetic fixture would pass as a recording. Their inventory
+rows are marked ⛔, and `scripts/tests/test_fmp_endpoint_inventory.py` fails if any
+row is ❌ or if a ⛔ endpoint gains a contract file without the row being updated.
+
+| Endpoint | Query probed | Consumer behaviour when refused |
+|---|---|---|
+| `profile-bulk` | `part=0` | `get_profile_bulk` returns `None` on a non-list or empty answer (`skills/parabolic-short-trade-planner/scripts/fmp_client.py:594`). Nothing under `skills/*/scripts` calls it, so a refusal changes no report. |
+| `institutional-ownership/symbol-positions-summary` | `symbol=AAPL&year=2025&quarter=3` | canslim-screener's client sets `_last_error = "plan_gated"` on HTTP 402 (`skills/canslim-screener/scripts/fmp_client.py:276`) and tries four quarters, so a refused key spends four calls per stock. It then tries the v3 holder list, whose failure overwrites `_last_error`, so the recorded reason is not necessarily `plan_gated`, and returns `None`. The I component continues with the Finviz fallback (`skills/canslim-screener/scripts/calculators/institutional_calculator.py:98-106`), and `screen_canslim.py:406-413` records the reason as unavailable for I when no ownership percentage is found. institutional-flow-tracker reads the same endpoint (`skills/institutional-flow-tracker/scripts/track_institutional_flow.py:143`). A refused summary fetch counts the stock as failed, so the run exits 1 with `incomplete_evaluation` (`track_institutional_flow.py:93-94`). |
+| `etf/holdings` | `symbol=SPY` | theme-detector's `fetch_theme_data` returns `None`. `_fetch_etf_holdings` logs a warning, records an FMP failure and returns an empty list (`skills/theme-detector/scripts/representative_stock_selector.py:563-565`). After three consecutive failures the FMP source is disabled (`:31`, `:755`), and the selector falls back to `static_stocks` (`:389-391`). |
+
+To replace a ⛔ row with a real contract, the key must be on a plan that serves the
+endpoint. Record the live response, add the contract, consumer test and root test as
+for `commitment-of-traders-report`, and change the row to ✅.
+
 ## Binance funding contract (Issue #966)
 
 `config/provider-contracts/binance/premium-index.v1.json` contracts the USDS-M futures
@@ -1398,19 +1498,13 @@ contract applies. The market-data host calls (`/v2/stocks/.../quotes/latest` in
 `check_alpaca_connection.py` and `/v2/stocks/{symbol}/bars` in
 `alpaca_market_data_adapter.py`) are not covered by this change and stay open.
 
-Known gaps, recorded not fixed:
-
-- `alpaca_inventory_adapter.py` reads a boolean `easy_to_borrow`, but the current
-  documentation lists `borrow_status` (`easy_to_borrow` or `hard_to_borrow`) and no
-  `easy_to_borrow` field. A response shaped like the documentation therefore reads as
-  not easy-to-borrow and the adapter never reports `can_open_new_short`. This fails
-  closed. `easy_to_borrow` is not contracted; the test
-  `test_assets_documented_borrow_status_is_not_read_by_the_adapter` pins the current
-  behaviour so the consumer fix is visible. Confirm against a live paper-account
-  response before changing the adapter.
-- The adapter converts `shortable` with `bool()`, so a string such as `"false"` is
-  treated as true. The row contract rejects a non-boolean `shortable`; the adapter does
-  not.
+Borrow fields (#1009): a read-only paper-account check on 2026-12-11 (AAPL, GME, SPY)
+returned both the documented `borrow_status` string and a boolean `easy_to_borrow`.
+`alpaca_inventory_adapter.py` reads whichever is present. An asset is easy to borrow
+only when every present field says so: `borrow_status == "easy_to_borrow"` and
+`easy_to_borrow is true`. Disagreeing fields, neither field, or an unknown value fail
+closed. Only a JSON boolean `true` counts as `shortable`; a string such as `"false"` is
+not shortable. Both borrow fields stay optional in the contract.
 
 `scripts/tests/test_alpaca_contracts.py` runs the documented shapes through the real
 consumers and fails when a consumed field is renamed or changes type.

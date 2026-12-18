@@ -31,6 +31,7 @@ from statistics import median
 from typing import Optional
 
 from _price_bars import read_price
+from _report_provenance import capture, documented
 from dividend_history import annual_totals, regular_dividends
 
 try:
@@ -1340,7 +1341,17 @@ def screen_value_dividend_stocks(
         # Skip if insufficient data
         if len(income_stmts) < 4:
             print("  ⚠️  Insufficient income statement data", file=sys.stderr)
-            _decide(decided, symbol, isinstance(income_stmts, list) and bool(income_stmts))
+            # A decision only when every short-history period carries a measured revenue.
+            _decide(
+                decided,
+                symbol,
+                isinstance(income_stmts, list)
+                and bool(income_stmts)
+                and all(
+                    isinstance(stmt, dict) and _usable_number(stmt.get("revenue"))
+                    for stmt in income_stmts
+                ),
+            )
             continue
 
         # Analyze dividend growth and get latest annual dividend
@@ -1541,6 +1552,7 @@ def screen_value_dividend_stocks(
     return results
 
 
+@capture
 def main():
     parser = argparse.ArgumentParser(
         description="Screen value dividend stocks using FINVIZ + FMP API (two-stage approach)",
@@ -1711,7 +1723,7 @@ Environment Variables:
     # Write to file
     os.makedirs(os.path.dirname(args.output) or ".", exist_ok=True)
     with open(args.output, "w", encoding="utf-8") as f:
-        json.dump(output_data, f, indent=2, ensure_ascii=False)
+        json.dump(documented(output_data), f, indent=2, ensure_ascii=False)
 
     print(f"\n{'=' * 60}", file=sys.stderr)
     print(f"✅ Screening complete! Found {len(results)} stocks.", file=sys.stderr)
